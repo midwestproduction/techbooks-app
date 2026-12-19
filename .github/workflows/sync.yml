@@ -46,7 +46,8 @@ jobs:
       - name: Příprava webu
         run: |
           mkdir -p _site
-          cp -r index.html manifest.json sw.js products.json icons _site/
+          cp -r index.html manifest.json sw.js logo.png products.json icons _site/
+          if [ -d details ]; then cp -r details _site/; fi
           if [ -f CNAME ]; then cp CNAME _site/; fi
       - uses: actions/upload-pages-artifact@v3
         with:
