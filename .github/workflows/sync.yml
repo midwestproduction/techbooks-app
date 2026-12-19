@@ -1,0 +1,60 @@
+# Aktualizace katalogu z Webarealu a zveřejnění aplikace na GitHub Pages.
+#  - každou noc (cca 2:17 SEČ) se stáhne celý katalog
+#  - přes den každé 3 hodiny jen změněné produkty
+name: Aktualizace katalogu
+
+on:
+  schedule:
+    - cron: '17 1 * * *'        # celý katalog (čas v UTC)
+    - cron: '47 5-20/3 * * *'   # jen změny
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Co stáhnout'
+        type: choice
+        options: [changes, full]
+        default: full
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Stažení produktů z Webareal API v2
+        env:
+          WA_API_TOKEN: ${{ secrets.WA_API_TOKEN }}
+          WA_USERNAME: ${{ secrets.WA_USERNAME }}
+          WA_PASSWORD: ${{ secrets.WA_PASSWORD }}
+          IMAGE_BASE: ${{ vars.IMAGE_BASE }}
+          MODE: ${{ github.event.inputs.mode || (github.event.schedule == '47 5-20/3 * * *' && 'changes') || 'full' }}
+          PREV_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}products.json
+        run: node sync/sync-products.mjs
+      - name: Příprava webu
+        run: |
+          mkdir -p _site
+          cp -r index.html manifest.json sw.js products.json icons _site/
+          if [ -f CNAME ]; then cp CNAME _site/; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
