@@ -113,7 +113,7 @@
   .tbl td:first-child{color:#333;width:44%}
   .tbl td:last-child{color:#4b5a66}
   .bigprice{font-size:21px;font-weight:700;color:var(--ink)}
-  .actions{display:flex;gap:8px;padding:12px;position:sticky;bottom:calc(64px + var(--safe-b));background:#fff;border-top:1px solid var(--line);z-index:5}
+  .actions{display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
   .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:3px;font-weight:700;font-size:16px;text-decoration:none}
   .btn svg{width:20px;height:20px}
   .btn-buy{background:var(--red);color:#fff}
@@ -441,8 +441,6 @@ function renderDetail(id){
         ${old}
         <tr><td style="font-size:17px">Naše cena:</td><td><span class="bigprice">${czk(p.price)}</span> <span class="eur">${eur(p.price)}</span><br><span style="font-size:12px">(Koncová cena vč. daní, cel a dovozních poplatků)</span></td></tr>
       </table>
-      <div id="dVar"></div>
-      <div class="desc" id="dDesc"><p class="loading">Načítám podrobnosti…</p></div>
       <div class="actions">
         <a class="btn btn-buy" href="${esc(productUrl(p))}" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4H2V2h4.8l.9 2H21l-3.4 8.2a2 2 0 0 1-1.8 1.3H8.4l-1 1.8V16h12v2H6a1.5 1.5 0 0 1-1.3-2.2l1.6-2.9z"/></svg>
@@ -450,6 +448,9 @@ function renderDetail(id){
         <button class="btn btn-ghost ${favs.has(p.id) ? 'on' : ''}" data-fav="${p.id}" aria-label="Oblíbené">${ICON_HEART}</button>
         <button class="btn btn-ghost" data-share="${p.id}" aria-label="Sdílet"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>
       </div>
+      <div id="dVar"></div>
+      <div class="desc" id="dDesc"><p class="loading">Načítám podrobnosti…</p></div>
+
     </div>`;
   show('v-detail', '');
   window.scrollTo(0, 0);
