@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TechBooks.cz</title>
+<meta name="description" content="Odborná literatura o automobilech, motocyklech a technice – mobilní katalog TechBooks.cz">
+<meta name="theme-color" content="#3fb1e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TechBooks">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root{
+    --blue:#3fb1e2; --blue-dark:#2389bd; --blue-light:#e8f5fc;
+    --red:#e2475c; --red-text:#e3001b; --green:#8dc63f;
+    --ink:#1b1b1b; --muted:#6b7280; --line:#dcdfe3; --bg-top:#f4f6f8; --bg-bottom:#7a8fa1;
+    --card:#fff; --radius:4px;
+    --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;color:var(--ink);font-size:15px;
+    background:linear-gradient(180deg,#fff 0,var(--bg-top) 220px,#c9d3dc 60%,var(--bg-bottom) 100%) fixed;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  a{color:inherit}
+
+  /* ---------- header ---------- */
+  .top{position:sticky;top:0;z-index:20;background:#fff;padding:calc(8px + var(--safe-t)) 12px 10px;box-shadow:0 1px 0 var(--line)}
+  .top-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .logo{display:flex;align-items:center;gap:2px;text-decoration:none;line-height:1}
+  .logo svg{width:40px;height:30px;flex:none}
+  .logo span{font-weight:900;font-style:italic;font-size:23px;letter-spacing:-.6px;color:#111;
+    text-shadow:1px 1px 0 #fff,-1px -1px 0 #fff,2px 2px 2px rgba(0,0,0,.35)}
+  .cart-btn{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink);text-decoration:none}
+  .cart-btn i{display:grid;place-items:center;width:34px;height:34px;border-radius:3px;background:var(--red);color:#fff}
+  .cart-btn i svg{width:18px;height:18px}
+  .search{display:flex;margin-top:10px;background:#ebebeb;border-radius:3px;overflow:hidden}
+  .search input{flex:1;min-width:0;border:0;background:transparent;padding:12px;font:inherit;font-size:16px;outline:none}
+  .search button{width:46px;display:grid;place-items:center}
+  .search button i{display:grid;place-items:center;width:36px;height:36px;border-radius:3px;background:var(--blue);color:#fff}
+  .search button svg{width:19px;height:19px}
+
+  /* ---------- layout ---------- */
+  main{padding:12px 12px calc(84px + var(--safe-b));max-width:760px;margin:0 auto}
+  .view{display:none}
+  .view.on{display:block}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px}
+  .bar{background:var(--blue);color:#fff;padding:12px 12px;font-size:17px;border-radius:var(--radius) var(--radius) 0 0;display:flex;justify-content:space-between;align-items:center}
+  .bar small{font-size:13px;opacity:.9}
+  .bar button{color:#fff;font-size:13px;text-decoration:underline}
+
+  .ship{padding:12px 12px;text-align:center;font-weight:700;font-size:13px;line-height:1.7}
+  .ship b{color:var(--red-text);font-size:16px}
+  .ship .free{color:var(--red-text);font-size:17px;letter-spacing:.3px}
+
+  /* chips (quick categories) */
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;background:#fff;border:1px solid var(--line);border-radius:3px;padding:9px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+  .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+  /* product grid */
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+  @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .card{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;text-align:left}
+  .card .cover{aspect-ratio:3/4}
+  .card .body{padding:8px 9px 10px;display:flex;flex-direction:column;flex:1}
+  .card h3{margin:0 0 8px;font-size:13.5px;line-height:1.3;font-weight:700;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .price-box{margin-top:auto}
+  .old{font-size:11.5px;color:var(--muted);text-decoration:line-through}
+  .lbl{font-size:11.5px;color:var(--muted)}
+  .price{font-weight:700;font-size:15px}
+  .eur{font-size:11px;color:var(--muted)}
+  .badge{position:absolute;left:6px;top:6px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border-radius:2px;font-size:11.5px;color:#fff;background:var(--green)}
+  .badge svg{width:12px;height:12px}
+  .badge.sale{background:var(--red)}
+  .badge.best{background:var(--blue-dark)}
+  .fav{position:absolute;right:6px;top:6px;z-index:2;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .fav svg{width:17px;height:17px;fill:none;stroke:#666;stroke-width:2}
+  .fav.on svg{fill:var(--red);stroke:var(--red)}
+
+  /* cover */
+  .cover{position:relative;background:#f2f2f2;overflow:hidden;display:block;width:100%}
+  .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+  .ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12% 10% 9%;color:#fff;text-align:center}
+  .ph::before{content:"";position:absolute;left:7%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.18)}
+  .ph .t{font-weight:700;font-size:clamp(11px,3.4vw,15px);line-height:1.25;text-shadow:0 1px 2px rgba(0,0,0,.35);
+    display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  .ph .m{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;opacity:.75}
+  .ph .rule{height:2px;width:40%;margin:0 auto;background:rgba(255,255,255,.55)}
+
+  /* list (categories) */
+  .list{list-style:none;margin:0;padding:0}
+  .list li+li{border-top:1px solid #ececec}
+  .list button{width:100%;display:flex;align-items:center;gap:14px;padding:14px 12px;text-align:left;font-weight:700;font-size:15px}
+  .list .dot{width:12px;height:12px;border:2px solid #222;border-radius:50%;flex:none}
+  .list .cnt{margin-left:auto;font-weight:400;color:var(--muted);font-size:13px}
+  .list .ext{margin-left:auto;color:var(--muted);width:16px;height:16px}
+
+  /* detail */
+  .crumb{font-size:13px;margin:2px 0 10px;color:#333}
+  .crumb button{color:var(--blue-dark);text-decoration:underline}
+  .dtitle{background:#fff;border:1px solid #cfd3d7;padding:10px 12px;font-size:20px;line-height:1.25;margin:0 0 12px;font-weight:400}
+  .dimg{position:relative;border:1px solid var(--line);background:#fff;max-width:420px;margin:0 auto}
+  .dimg .cover{aspect-ratio:3/4}
+  .dimg .badge{font-size:14px;padding:7px 11px;left:8px;top:8px}
+  .dimg .badge svg{width:15px;height:15px}
+  .tbl{width:100%;border-collapse:collapse;background:#fff}
+  .tbl td{border:1px solid #d9dcdf;padding:11px 12px;vertical-align:top;font-size:14px}
+  .tbl td:first-child{color:#333;width:44%}
+  .tbl td:last-child{color:#4b5a66}
+  .bigprice{font-size:21px;font-weight:700;color:var(--ink)}
+  .actions{display:flex;gap:8px;padding:12px;position:sticky;bottom:calc(64px + var(--safe-b));background:#fff;border-top:1px solid var(--line);z-index:5}
+  .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:3px;font-weight:700;font-size:16px;text-decoration:none}
+  .btn svg{width:20px;height:20px}
+  .btn-buy{background:var(--red);color:#fff}
+  .btn-ghost{flex:0 0 52px;border:1px solid var(--line);background:#fff}
+  .btn-ghost.on svg{fill:var(--red);stroke:var(--red)}
+  .btn-ghost svg{fill:none;stroke:#444;stroke-width:2}
+  .desc{padding:4px 12px 14px;font-size:14.5px;line-height:1.6;color:#2b2b2b}
+  .desc h4{margin:14px 0 6px;font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:#333}
+
+  .empty{padding:28px 18px;text-align:center;color:var(--muted);font-size:14.5px;line-height:1.6}
+  .empty .btn{margin:14px auto 0;max-width:300px;background:var(--blue);color:#fff}
+  .note{font-size:12px;color:#fff;text-align:center;padding:8px 6px 0;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+  .contact{padding:14px 12px;font-size:14px;line-height:1.7}
+  .contact a{color:var(--blue-dark)}
+
+  /* bottom nav */
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+  .tabs button,.tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 9px;font-size:11px;color:#555;text-decoration:none;position:relative}
+  .tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tabs .on{color:var(--blue-dark)}
+  .tabs .on::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;background:var(--blue)}
+  .tabs .n[hidden]{display:none}
+  .tabs .n{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font-size:10.5px;display:grid;place-items:center}
+
+  .toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;background:#222;color:#fff;padding:10px 16px;border-radius:4px;font-size:14px;transition:.2s;z-index:40;pointer-events:none;max-width:90%}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .install{display:none;align-items:center;gap:10px;padding:10px 12px;font-size:13.5px}
+  .install.show{display:flex}
+  .install b{flex:1}
+  .install button{background:var(--blue);color:#fff;padding:8px 12px;border-radius:3px;font-weight:700}
+  .install .x{background:none;color:var(--muted);padding:6px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <a class="logo" href="#/" aria-label="TechBooks.cz – úvod">
+      <svg viewBox="0 0 40 30" aria-hidden="true"><path d="M3 6c6-3 11-2 16 2v20c-5-4-10-5-16-2z" fill="#fff" stroke="#e3001b" stroke-width="2.4" stroke-linejoin="round"/><path d="M37 6c-6-3-11-2-16 2v20c5-4 10-5 16-2z" fill="#fff" stroke="#e3001b" stroke-width="2.4" stroke-linejoin="round"/><path d="M7 11c3-1 6-.5 8 1M7 15c3-1 6-.5 8 1M25 12c2-1.5 5-2 8-1M25 16c2-1.5 5-2 8-1" stroke="#e3001b" stroke-width="1.4" fill="none"/></svg>
+      <span>TechBooks.cz</span>
+    </a>
+    <a class="cart-btn" href="https://www.techbooks.cz/techbooks/e-basket" target="_blank" rel="noopener" aria-label="Košík na webu">
+      <i><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4H2V2h4.8l.9 2H21l-3.4 8.2a2 2 0 0 1-1.8 1.3H8.4l-1 1.8V16h12v2H6a1.5 1.5 0 0 1-1.3-2.2l1.6-2.9z"/></svg></i>
+      Košík
+    </a>
+  </div>
+  <form class="search" id="searchForm" role="search">
+    <input id="q" type="search" placeholder="Zadejte text vyhledávání" autocomplete="off" enterkeyhint="search" aria-label="Hledat">
+    <button type="submit" aria-label="Hledat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg></i></button>
+  </form>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section class="view" id="v-home">
+    <div class="panel install" id="installBar">
+      <b>Přidejte si TechBooks na plochu telefonu</b>
+      <button id="installBtn">Přidat</button>
+      <button class="x" id="installX" aria-label="Zavřít">✕</button>
+    </div>
+    <div class="panel ship">
+      Základní poštovné &nbsp;Česko <b>79,-&nbsp;Kč</b>, Slovensko <b>99,-&nbsp;Kč</b><br>
+      Při nákupu nad <b>3000,-&nbsp;Kč</b> je poštovné v rámci ČR <span class="free">ZDARMA!</span>
+    </div>
+    <div id="homeSections"></div>
+  </section>
+
+  <!-- CATEGORIES -->
+  <section class="view" id="v-cats">
+    <div class="panel">
+      <div class="bar">E-shop</div>
+      <ul class="list" id="catList"></ul>
+    </div>
+  </section>
+
+  <!-- CATEGORY / LIST RESULTS -->
+  <section class="view" id="v-list">
+    <div class="panel">
+      <div class="bar"><span id="listTitle"></span><small id="listCount"></small></div>
+      <div id="listBody"></div>
+    </div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="view" id="v-detail"></section>
+
+  <!-- FAVOURITES -->
+  <section class="view" id="v-fav">
+    <div class="panel">
+      <div class="bar">Oblíbené <small id="favCount"></small></div>
+      <div id="favBody"></div>
+    </div>
+  </section>
+
+  <!-- CONTACT -->
+  <section class="view" id="v-info">
+    <div class="panel">
+      <div class="bar">Kontakty a informace</div>
+      <div class="contact">
+        <strong>TechBooks.cz</strong> · MotorBooks.cz · Haynes.cz<br>
+        Odborná literatura o technice, založeno 1990.<br><br>
+        <a href="https://www.techbooks.cz/techbooks/2-KONTAKTY" target="_blank" rel="noopener">Kontakty</a><br>
+        <a href="https://www.techbooks.cz/techbooks/1-O-NAS" target="_blank" rel="noopener">O nás</a><br>
+        <a href="https://www.techbooks.cz/techbooks/3-OBCHODNI-PODMINKY" target="_blank" rel="noopener">Obchodní podmínky</a><br>
+        <a href="https://www.techbooks.cz/techbooks/6-NAPSALI-NAM" target="_blank" rel="noopener">Napsali nám</a><br>
+        <a href="https://www.techbooks.cz/techbooks/4-MINISALON" target="_blank" rel="noopener">Minisalón</a><br>
+        <a href="https://www.techbooks.cz/techbooks/e-login/" target="_blank" rel="noopener">Přihlášení zákazníka</a>
+      </div>
+    </div>
+    <p class="note" id="dataNote"></p>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-go="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Domů</button>
+  <button data-go="#/kategorie" data-tab="cats"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Kategorie</button>
+  <button data-go="#/oblibene" data-tab="fav"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.7C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20z"/></svg>Oblíbené<span class="n" id="favN" hidden></span></button>
+  <a href="https://www.techbooks.cz/techbooks/e-basket" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 10.5h10.6L21 7H6.4"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>Košík</a>
+  <button data-go="#/info" data-tab="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ======================================================================
+   TechBooks.cz – mobilní katalog (PWA)
+   Data: products.json (generuje sync skript z Webareal API v2).
+   Nákup a košík probíhají na webu techbooks.cz.
+   ====================================================================== */
+const SHOP = 'https://www.techbooks.cz';
+const DATA_URL = 'products.json';
+const EMBEDDED = /*EMBEDDED_DATA*/null;
+
+const $ = s => document.querySelector(s);
+const state = { products: [], categories: [], byId: new Map(), eurRate: 24.40, updated: null, source: '' };
+
+/* ---------- storage (try/catch: některé prohlížeče úložiště blokují) ---------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let favs = new Set(store.get('tb-favs', []));
+let recent = store.get('tb-recent', []);
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString('cs-CZ', {minimumFractionDigits:2, maximumFractionDigits:2}).replace(/ /g,' ');
+const czk = n => fmt(n) + ' KČ';
+const eur = n => '(' + fmt(n / state.eurRate) + ' EUR)';
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const productUrl = p => p.url ? (p.url.startsWith('http') ? p.url : SHOP + p.url) : `${SHOP}/techbooks/eshop/0/0/5/${p.id}`;
+const catUrl = c => c.url ? (c.url.startsWith('http') ? c.url : SHOP + c.url) : SHOP;
+const webSearchUrl = q => `${SHOP}/techbooks/0/0/3/52/9/0/?hledatjak=2&slovo=${encodeURIComponent(q)}`;
+function openExt(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+const stripHtml = html => { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.textContent || '').trim(); };
+
+const ICON_THUMB = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 6.6 7.6A2 2 0 0 0 6 9v10a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7.1.2-.7z"/></svg>';
+const ICON_HEART = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.7C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20z"/></svg>';
+
+const HUES = [205, 0, 28, 145, 220, 350, 190, 40, 260, 165];
+function hue(id){ const n = Number(id) || 0; return HUES[(n * 7 + Math.floor(n / 10)) % HUES.length]; }
+function placeholder(p){
+  const h = hue(p.id);
+  return `<div class="ph" style="background:linear-gradient(160deg,hsl(${h} 42% 36%),hsl(${(h+20)%360} 48% 17%))">
+    <span class="rule"></span><span class="t">${esc(p.name)}</span><span class="m">TechBooks.cz</span></div>`;
+}
+function cover(p){
+  // Fotka se načte přímo z webu vydavatele / e-shopu; když selže, zůstane grafická obálka.
+  const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  return `<div class="cover">${placeholder(p)}${img}</div>`;
+}
+function badge(p){
+  if (p.isNews) return `<span class="badge">${ICON_THUMB} novinka</span>`;
+  if (p.discounted || (p.regularPrice && p.regularPrice > p.price)) return `<span class="badge sale">akce</span>`;
+  if (p.bestSelling) return `<span class="badge best">top</span>`;
+  return '';
+}
+function priceBlock(p){
+  const old = p.regularPrice && p.regularPrice > p.price ? `<div class="old">Původní cena ${czk(p.regularPrice)}</div>` : '';
+  return `<div class="price-box">${old}<div class="lbl">Naše cena</div><div class="price">${czk(p.price)}</div><div class="eur">${eur(p.price)}</div></div>`;
+}
+function card(p){
+  return `<article class="card">
+    ${badge(p)}
+    <button class="fav ${favs.has(p.id) ? 'on' : ''}" data-fav="${p.id}" aria-label="Oblíbené">${ICON_HEART}</button>
+    <a href="#/p/${p.id}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;flex:1">
+      ${cover(p)}
+      <div class="body"><h3>${esc(p.name)}</h3>${priceBlock(p)}</div>
+    </a>
+  </article>`;
+}
+const grid = list => list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '';
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2000); }
+
+/* ---------- data ---------- */
+async function loadData(){
+  let data = null;
+  try {
+    const r = await fetch(DATA_URL, {cache: 'no-cache'});
+    if (r.ok) data = await r.json();
+  } catch {}
+  if (!data) data = EMBEDDED;
+  if (!data) { data = {products: [], categories: []}; }
+  state.products = (data.products || []).filter(p => p && p.id != null && p.name);
+  state.categories = data.categories || [];
+  state.eurRate = Number(data.eurRate) || state.eurRate;
+  state.updated = data.updated; state.source = data.source || '';
+  state.byId = new Map(state.products.map(p => [String(p.id), p]));
+  const when = state.updated ? new Date(state.updated).toLocaleString('cs-CZ') : '—';
+  $('#dataNote').textContent = `Katalog aktualizován: ${when} · ${state.products.length} titulů` + (state.source === 'ukazka' ? ' (ukázková data)' : '');
+}
+
+/* ---------- views ---------- */
+function show(id, tab){
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+}
+
+function renderHome(){
+  const P = state.products;
+  const news = P.filter(p => p.isNews);
+  const sale = P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price && !p.isNews));
+  const best = P.filter(p => p.bestSelling);
+  const rec = recent.map(id => state.byId.get(String(id))).filter(Boolean).slice(0, 6);
+  const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
+  $('#homeSections').innerHTML =
+      sec('Výběr z nových titulů', news.slice(0, 12), news.length > 12 ? '#/vyber/novinky' : '')
+    + sec('Zboží v akci', sale.slice(0, 6), sale.length > 6 ? '#/vyber/akce' : '')
+    + sec('Nejprodávanější', best.slice(0, 6), best.length > 6 ? '#/vyber/top' : '')
+    + sec('Naposledy prohlížené', rec)
+    + (P.length ? '' : `<div class="panel empty">Katalog se nepodařilo načíst.<br>Zkontrolujte připojení a zkuste to znovu.</div>`);
+  show('v-home', 'home');
+}
+
+function renderCats(){
+  const hasCatData = state.products.some(p => Array.isArray(p.categories) && p.categories.length);
+  $('#catList').innerHTML = state.categories.map(c => {
+    const n = hasCatData ? state.products.filter(p => (p.categories || []).includes(c.id)).length : null;
+    const right = hasCatData
+      ? `<span class="cnt">${n}</span>`
+      : `<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>`;
+    return `<li><button data-cat="${esc(c.id)}"><span class="dot"></span>${c.special ? '* ' : ''}${esc(c.name)}${right}</button></li>`;
+  }).join('');
+  show('v-cats', 'cats');
+}
+
+function renderList(title, list, emptyHtml){
+  $('#listTitle').textContent = title;
+  $('#listCount').textContent = list.length ? `${list.length} ks` : '';
+  $('#listBody').innerHTML = list.length ? grid(list) : `<div class="empty">${emptyHtml || 'Nic nenalezeno.'}</div>`;
+  show('v-list', '');
+}
+
+function renderCategory(id){
+  const c = state.categories.find(x => String(x.id) === String(id));
+  if (!c) return renderCats();
+  const list = state.products.filter(p => (p.categories || []).map(String).includes(String(id)));
+  renderList(c.name, list, `V aplikaci zatím nejsou tituly z této kategorie.<a class="btn" href="${esc(catUrl(c))}" target="_blank" rel="noopener">Otevřít kategorii na webu</a>`);
+}
+
+function renderSearch(q){
+  $('#q').value = q;
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const list = state.products.filter(p => {
+    const hay = norm([p.name, p.author, p.publisher, p.ean, p.code].join(' '));
+    return words.every(w => hay.includes(w));
+  });
+  renderList(`Hledání: „${q}“`, list,
+    `V mobilním katalogu jsme nic nenašli.<a class="btn" href="${esc(webSearchUrl(q))}" target="_blank" rel="noopener">Hledat na celém webu TechBooks.cz</a>`);
+  if (list.length) $('#listBody').insertAdjacentHTML('beforeend',
+    `<div class="empty" style="padding-top:4px">Nenašli jste, co hledáte?<a class="btn" href="${esc(webSearchUrl(q))}" target="_blank" rel="noopener">Hledat na celém webu</a></div>`);
+}
+
+function renderPick(kind){
+  const P = state.products;
+  const map = {
+    novinky: ['Nové tituly', P.filter(p => p.isNews)],
+    akce: ['Zboží v akci', P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price))],
+    top: ['Nejprodávanější', P.filter(p => p.bestSelling)]
+  };
+  const [t, l] = map[kind] || map.novinky;
+  renderList(t, l);
+}
+
+function renderDetail(id){
+  const p = state.byId.get(String(id));
+  const v = $('#v-detail');
+  if (!p) { v.innerHTML = `<div class="panel empty">Titul nebyl nalezen.<a class="btn" href="#/">Zpět na úvod</a></div>`; show('v-detail', ''); return; }
+  recent = [p.id, ...recent.filter(x => x !== p.id)].slice(0, 12); store.set('tb-recent', recent);
+
+  const rows = [
+    ['Dostupnost', p.availability || (p.onStock === true ? 'Skladem' : null)],
+    ['Výrobce/vydavatel', p.publisher], ['Jazyk', p.language], ['Autor', p.author],
+    ['Typ/formát', p.format], ['EAN kód', p.ean || p.code],
+    ...Object.entries(p.params || {})
+  ].filter(r => r[1]);
+  const old = p.regularPrice && p.regularPrice > p.price ? `<tr><td>Původní cena</td><td><s>${czk(p.regularPrice)}</s></td></tr>` : '';
+  const desc = p.description ? stripHtml(p.description) : '';
+
+  v.innerHTML = `
+    <div class="crumb"><button data-back>‹ Zpět</button> » ${esc(p.name)}</div>
+    <h1 class="dtitle">${esc(p.name)}</h1>
+    <div class="panel" style="padding:10px">
+      <div class="dimg">${badge(p)}${cover(p)}</div>
+    </div>
+    <div class="panel" style="overflow:hidden">
+      <table class="tbl">
+        ${rows.map(r => `<tr><td>${esc(r[0])}:</td><td>${esc(r[1])}</td></tr>`).join('')}
+        ${old}
+        <tr><td style="font-size:17px">Naše cena:</td><td><span class="bigprice">${czk(p.price)}</span> <span class="eur">${eur(p.price)}</span><br><span style="font-size:12px">(Koncová cena vč. daní, cel a dovozních poplatků)</span></td></tr>
+      </table>
+      ${desc ? `<div class="desc"><h4>Anotace</h4>${esc(desc).replace(/\n+/g, '<br><br>')}</div>` : ''}
+      <div class="actions">
+        <a class="btn btn-buy" href="${esc(productUrl(p))}" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4H2V2h4.8l.9 2H21l-3.4 8.2a2 2 0 0 1-1.8 1.3H8.4l-1 1.8V16h12v2H6a1.5 1.5 0 0 1-1.3-2.2l1.6-2.9z"/></svg>
+          Koupit na webu</a>
+        <button class="btn btn-ghost ${favs.has(p.id) ? 'on' : ''}" data-fav="${p.id}" aria-label="Oblíbené">${ICON_HEART}</button>
+        <button class="btn btn-ghost" data-share="${p.id}" aria-label="Sdílet"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>
+      </div>
+    </div>`;
+  show('v-detail', '');
+  window.scrollTo(0, 0);
+}
+
+function renderFav(){
+  const list = [...favs].map(id => state.byId.get(String(id))).filter(Boolean);
+  $('#favCount').textContent = list.length ? `${list.length} ks` : '';
+  $('#favBody').innerHTML = list.length ? grid(list)
+    : `<div class="empty">Zatím nemáte žádné oblíbené tituly.<br>Klepnutím na srdíčko si knihu uložíte na později.</div>`;
+  show('v-fav', 'fav');
+}
+
+function updateFavBadge(){ const n = $('#favN'); n.hidden = !favs.size; n.textContent = favs.size; }
+
+/* ---------- router ---------- */
+function route(){
+  const h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+  const [, a, b] = h.split('/');
+  if (a !== 'p') window.scrollTo(0, 0);
+  if (!a) return renderHome();
+  if (a === 'kategorie') return b ? renderCategory(b) : renderCats();
+  if (a === 'hledat') return renderSearch(b || '');
+  if (a === 'vyber') return renderPick(b);
+  if (a === 'p') return renderDetail(b);
+  if (a === 'oblibene') return renderFav();
+  if (a === 'info') return show('v-info', 'info');
+  renderHome();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const fav = e.target.closest('[data-fav]');
+  if (fav) {
+    e.preventDefault();
+    const id = Number(fav.dataset.fav);
+    if (favs.has(id)) { favs.delete(id); toast('Odebráno z oblíbených'); } else { favs.add(id); toast('Přidáno do oblíbených'); }
+    store.set('tb-favs', [...favs]);
+    document.querySelectorAll(`[data-fav="${id}"]`).forEach(el => el.classList.toggle('on', favs.has(id)));
+    updateFavBadge();
+    if (location.hash === '#/oblibene') renderFav();
+    return;
+  }
+  const go = e.target.closest('[data-go]');
+  if (go) { location.hash = go.dataset.go; return; }
+  const cat = e.target.closest('[data-cat]');
+  if (cat) {
+    const c = state.categories.find(x => String(x.id) === cat.dataset.cat);
+    const hasCatData = state.products.some(p => Array.isArray(p.categories) && p.categories.length);
+    if (hasCatData) location.hash = '#/kategorie/' + cat.dataset.cat;
+    else if (c) openExt(catUrl(c));
+    return;
+  }
+  if (e.target.closest('[data-back]')) { history.length > 1 ? history.back() : (location.hash = '#/'); return; }
+  const sh = e.target.closest('[data-share]');
+  if (sh) {
+    const p = state.byId.get(sh.dataset.share); if (!p) return;
+    const url = productUrl(p);
+    if (navigator.share) navigator.share({title: p.name, text: p.name + ' – TechBooks.cz', url}).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Odkaz zkopírován'), () => openExt(url));
+    else openExt(url);
+  }
+});
+
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('#q').value.trim();
+  if (q) { $('#q').blur(); location.hash = '#/hledat/' + encodeURIComponent(q); }
+});
+
+/* ---------- instalace na plochu ---------- */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  if (!store.get('tb-install-dismissed', false)) $('#installBar').classList.add('show');
+});
+$('#installBtn').addEventListener('click', async () => {
+  $('#installBar').classList.remove('show');
+  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+});
+$('#installX').addEventListener('click', () => { $('#installBar').classList.remove('show'); store.set('tb-install-dismissed', true); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.endsWith('claudeusercontent.com')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ---------- start ---------- */
+window.addEventListener('hashchange', route);
+loadData().then(() => { updateFavBadge(); route(); });
+</script>
+</body>
+</html>
