@@ -12,7 +12,7 @@ on:
       mode:
         description: 'Co stáhnout'
         type: choice
-        options: [changes, full]
+        options: [changes, full, deploy]
         default: full
   push:
     branches: [main]
@@ -30,17 +30,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
       - name: Stažení produktů z Webareal API v2
         env:
           WA_API_TOKEN: ${{ secrets.WA_API_TOKEN }}
           WA_USERNAME: ${{ secrets.WA_USERNAME }}
           WA_PASSWORD: ${{ secrets.WA_PASSWORD }}
           IMAGE_BASE: ${{ vars.IMAGE_BASE }}
-          MODE: ${{ github.event.inputs.mode || (github.event.schedule == '47 5-20/3 * * *' && 'changes') || 'full' }}
+          MODE: ${{ github.event.inputs.mode || (github.event_name == 'push' && 'deploy') || (github.event.schedule == '47 5-20/3 * * *' && 'changes') || 'full' }}
           PREV_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}products.json
         run: node sync/sync-products.mjs
       - name: Příprava webu
