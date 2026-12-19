@@ -131,6 +131,18 @@ async function fetchProducts(token, query = '') {
 const valid = p => p.id != null && p.name && Number.isFinite(p.price) && p.price > 0;
 
 async function main() {
+  // Režim "deploy": jen znovu zveřejnit aplikaci po změně kódu, katalog se vezme z posledního běhu (žádné volání API)
+  if (MODE === 'deploy') {
+    const last = await loadPrevious();
+    if (last && Array.isArray(last.products) && last.products.length) {
+      try { last.categories = JSON.parse(await readFile(path.join(here, 'categories.json'), 'utf8')); } catch {}
+      await writeFile(OUT, JSON.stringify(last));
+      console.log(`Jen zveřejnění: použit katalog z ${last.updated} (${last.products.length} produktů), API se nevolalo.`);
+      return;
+    }
+    console.log('Předchozí katalog nenalezen – stahuji celý.');
+    MODE = 'full';
+  }
   const prev = MODE === 'full' ? null : await loadPrevious();
   if (MODE !== 'full' && !(prev && prev.source === 'webareal-api-v2' && prev.updated && Array.isArray(prev.products))) {
     console.log('Předchozí katalog z API nenalezen – stahuji celý.');
