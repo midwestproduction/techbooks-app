@@ -1,0 +1,135 @@
+[
+ {
+  "id": 3,
+  "name": "CD/DVD/BLU-RAY",
+  "special": true,
+  "url": "/techbooks/eshop/3-1-CD-DVD-BLU-RAY"
+ },
+ {
+  "id": 21,
+  "name": "Dárkové poukazy",
+  "special": true,
+  "url": "/techbooks/eshop/21-1-Darkove-poukazy"
+ },
+ {
+  "id": 16,
+  "name": "Kalendáře",
+  "special": true,
+  "url": "/techbooks/eshop/16-1-Kalendare"
+ },
+ {
+  "id": 19,
+  "name": "Magazíny",
+  "special": true,
+  "url": "/techbooks/eshop/19-1-Magaziny"
+ },
+ {
+  "id": 20,
+  "name": "NAVIONICS",
+  "special": true,
+  "url": "/techbooks/eshop/20-1-NAVIONICS"
+ },
+ {
+  "id": 25,
+  "name": "Plakáty a grafické listy",
+  "special": true,
+  "url": "/techbooks/eshop/25-1-Plakaty-a-graficke-listy"
+ },
+ {
+  "id": 23,
+  "name": "Prospekty a brožury",
+  "special": true,
+  "url": "/techbooks/eshop/23-1-Prospekty-a-brozury"
+ },
+ {
+  "id": 24,
+  "name": "Slovníky",
+  "special": true,
+  "url": "/techbooks/eshop/24-1-Slovniky"
+ },
+ {
+  "id": 4,
+  "name": "ATV, čtyřkolky, sněžné skůtry",
+  "url": "/techbooks/eshop/4-1-ATV-ctyrkolky-snezne-skutry"
+ },
+ {
+  "id": 5,
+  "name": "Autobusy, tramvaje, trolejbusy",
+  "url": "/techbooks/eshop/5-1-Autobusy-tramvaje-trolejbusy"
+ },
+ {
+  "id": 1,
+  "name": "Automobily osobní a dodávky",
+  "url": "/techbooks/eshop/1-1-Automobily-osobni-a-dodavky"
+ },
+ {
+  "id": 6,
+  "name": "Automobily nákladní a tahače",
+  "url": "/techbooks/eshop/6-1-Automobily-nakladni-a-tahace"
+ },
+ {
+  "id": 7,
+  "name": "Cyklistika",
+  "url": "/techbooks/eshop/7-1-Cyklistika"
+ },
+ {
+  "id": 17,
+  "name": "Hudební nástroje, hudba",
+  "url": "/techbooks/eshop/17-1-Hudebni-nastroje-hudba"
+ },
+ {
+  "id": 26,
+  "name": "Hodinky",
+  "url": "/techbooks/eshop/26-1-Hodinky"
+ },
+ {
+  "id": 8,
+  "name": "Letectví, kosmonautika",
+  "url": "/techbooks/eshop/8-1-Letectvi-kosmonautika"
+ },
+ {
+  "id": 9,
+  "name": "Lodě, lodní technika",
+  "url": "/techbooks/eshop/9-1-Lode-lodni-technika"
+ },
+ {
+  "id": 10,
+  "name": "Malá motorová technika",
+  "url": "/techbooks/eshop/10-1-Mala-motorova-technika"
+ },
+ {
+  "id": 11,
+  "name": "Modely a sběratelství",
+  "url": "/techbooks/eshop/11-1-Modely-a-sberatelstvi"
+ },
+ {
+  "id": 2,
+  "name": "Motocykly",
+  "url": "/techbooks/eshop/2-1-Motocykly"
+ },
+ {
+  "id": 18,
+  "name": "Počítače, IT",
+  "url": "/techbooks/eshop/18-1-Pocitace-IT"
+ },
+ {
+  "id": 12,
+  "name": "Traktory, zemědělská technika",
+  "url": "/techbooks/eshop/12-1-Traktory-zemedelska-technika"
+ },
+ {
+  "id": 14,
+  "name": "Železniční technika, vlaky",
+  "url": "/techbooks/eshop/14-1-Zeleznicni-technika-vlaky"
+ },
+ {
+  "id": 13,
+  "name": "Zbraně, vojenská technika",
+  "url": "/techbooks/eshop/13-1-Zbrane-vojenska-technika"
+ },
+ {
+  "id": 15,
+  "name": "Zdraví, domácnost, sport",
+  "url": "/techbooks/eshop/15-1-Zdravi-domacnost-sport"
+ }
+]
