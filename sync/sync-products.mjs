@@ -88,6 +88,11 @@ function mapProduct(p) {
   const cats = p.categories || p.categoryIds || (p.categoryId != null ? [p.categoryId] : null);
   if (Array.isArray(cats) && cats.length) out.categories = cats.map(c => (typeof c === 'object' ? c.id : c)).filter(c => c != null);
   if (out.regularPrice && out.price && out.regularPrice <= out.price) delete out.regularPrice;
+  // Na webu je titul zaškrtnutý „na úvodní stranu“ – podle toho aplikace skládá novinky jako web
+  if (p.toHomepage) out.home = true;
+  if (!out.regularPrice) delete out.regularPrice;
+  if (out.onStock == null) delete out.onStock;
+  for (const k of ['isNews', 'bestSelling', 'discounted']) if (!out[k]) delete out[k];
   return out;
 }
 
@@ -162,6 +167,7 @@ async function main() {
   await rename(tmp, OUT); // atomická výměna – aplikace nikdy nenačte rozepsaný soubor
   console.log(`Hotovo (${MODE === 'full' ? 'celý katalog' : 'změny'}): ${products.length} produktů, ${requests} volání API → ${OUT}`);
   console.log('Ukázka názvů fotek z API:', imageSamples.join(' | '));
+  console.log('Nejnovější tituly na úvodní stranu:', products.filter(p => p.home).slice(0, 15).map(p => p.id).join(', '));
   console.log(`Produktů s fotkou: ${products.filter(p => p.image).length} z ${products.length}`);
   if (products.some(p => !p.image)) {
     console.log('Pozn.: některé produkty nemají úplnou adresu fotky. Případně nastavte IMAGE_BASE (viz README).');
