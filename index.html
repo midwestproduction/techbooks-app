@@ -245,7 +245,8 @@ const DATA_URL = 'products.json';
 const EMBEDDED = /*EMBEDDED_DATA*/null;
 
 const $ = s => document.querySelector(s);
-const state = { products: [], categories: [], byId: new Map(), eurRate: 24.40, updated: null, source: '' };
+const NEW_COUNT = 48; // kolik nejnovějších titulů se bere jako novinky
+const state = { products: [], categories: [], byId: new Map(), newest: [], newIds: new Set(), eurRate: 24.40, updated: null, source: '' };
 
 /* ---------- storage (try/catch: některé prohlížeče úložiště blokují) ---------- */
 const store = {
@@ -283,7 +284,7 @@ function cover(p){
   return `<div class="cover">${placeholder(p)}${img}</div>`;
 }
 function badge(p){
-  if (p.isNews) return `<span class="badge">${ICON_THUMB} novinka</span>`;
+  if (state.newIds.has(p.id)) return `<span class="badge">${ICON_THUMB} novinka</span>`;
   if (p.discounted || (p.regularPrice && p.regularPrice > p.price)) return `<span class="badge sale">akce</span>`;
   if (p.bestSelling) return `<span class="badge best">top</span>`;
   return '';
@@ -320,6 +321,9 @@ async function loadData(){
   state.eurRate = Number(data.eurRate) || state.eurRate;
   state.updated = data.updated; state.source = data.source || '';
   state.byId = new Map(state.products.map(p => [String(p.id), p]));
+  // Novinky = naposledy přidané tituly (nejvyšší číslo produktu), nejnovější první
+  state.newest = [...state.products].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, NEW_COUNT);
+  state.newIds = new Set(state.newest.map(p => p.id));
   const when = state.updated ? new Date(state.updated).toLocaleString('cs-CZ') : '—';
   $('#dataNote').textContent = `Katalog aktualizován: ${when} · ${state.products.length} titulů` + (state.source === 'ukazka' ? ' (ukázková data)' : '');
 }
@@ -332,8 +336,8 @@ function show(id, tab){
 
 function renderHome(){
   const P = state.products;
-  const news = P.filter(p => p.isNews);
-  const sale = P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price && !p.isNews));
+  const news = state.newest;
+  const sale = P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price && !state.newIds.has(p.id)));
   const best = P.filter(p => p.bestSelling);
   const rec = recent.map(id => state.byId.get(String(id))).filter(Boolean).slice(0, 6);
   const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
@@ -388,7 +392,7 @@ function renderSearch(q){
 function renderPick(kind){
   const P = state.products;
   const map = {
-    novinky: ['Nové tituly', P.filter(p => p.isNews)],
+    novinky: ['Nové tituly', state.newest],
     akce: ['Zboží v akci', P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price))],
     top: ['Nejprodávanější', P.filter(p => p.bestSelling)]
   };
