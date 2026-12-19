@@ -322,7 +322,10 @@ async function loadData(){
   state.updated = data.updated; state.source = data.source || '';
   state.byId = new Map(state.products.map(p => [String(p.id), p]));
   // Novinky = naposledy přidané tituly (nejvyšší číslo produktu), nejnovější první
-  state.newest = [...state.products].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, NEW_COUNT);
+  // Stejně jako web: jen tituly zaškrtnuté „na úvodní stranu“ (bez prospektů apod.)
+  const byNewest = [...state.products].sort((a, b) => Number(b.id) - Number(a.id));
+  const home = byNewest.filter(p => p.home);
+  state.newest = (home.length >= 12 ? home : byNewest).slice(0, NEW_COUNT);
   state.newIds = new Set(state.newest.map(p => p.id));
   const when = state.updated ? new Date(state.updated).toLocaleString('cs-CZ') : '—';
   $('#dataNote').textContent = `Katalog aktualizován: ${when} · ${state.products.length} titulů` + (state.source === 'ukazka' ? ' (ukázková data)' : '');
