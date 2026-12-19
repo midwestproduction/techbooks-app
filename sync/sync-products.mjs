@@ -54,7 +54,21 @@ async function call(pathname, { method = 'GET', body, token } = {}) {
 
 const members = data => Array.isArray(data) ? data : (data.member || data['hydra:member'] || []);
 const num = v => (v === null || v === undefined || v === '' ? undefined : Number(v));
-const image = img => !img ? undefined : /^https?:\/\//.test(img) ? img : (IMAGE_BASE !== '/' ? IMAGE_BASE + String(img).replace(/^\//, '') : undefined);
+// Fotky: API vrací buď celou adresu, nebo jen název souboru z e-shopu (např. _vyr_21807....jpg),
+// který leží ve složce https://www.techbooks.cz/fotky8895/fotos/.
+const SHOP_URL = 'https://www.techbooks.cz';
+const PHOTO_BASE = IMAGE_BASE !== '/' ? IMAGE_BASE : SHOP_URL + '/fotky8895/fotos/';
+const imageSamples = [];
+const image = img => {
+  if (!img) return undefined;
+  const s = String(img).trim();
+  if (imageSamples.length < 5) imageSamples.push(s);
+  if (/^https?:\/\//.test(s)) return s;
+  if (s.startsWith('//')) return 'https:' + s;
+  if (s.startsWith('/')) return SHOP_URL + s;
+  if (s.startsWith('fotky')) return SHOP_URL + '/' + s;
+  return PHOTO_BASE + s.replace(/^fotos\//, '');
+};
 
 function mapProduct(p) {
   const out = {
@@ -147,6 +161,8 @@ async function main() {
   await writeFile(tmp, JSON.stringify(result));
   await rename(tmp, OUT); // atomická výměna – aplikace nikdy nenačte rozepsaný soubor
   console.log(`Hotovo (${MODE === 'full' ? 'celý katalog' : 'změny'}): ${products.length} produktů, ${requests} volání API → ${OUT}`);
+  console.log('Ukázka názvů fotek z API:', imageSamples.join(' | '));
+  console.log(`Produktů s fotkou: ${products.filter(p => p.image).length} z ${products.length}`);
   if (products.some(p => !p.image)) {
     console.log('Pozn.: některé produkty nemají úplnou adresu fotky. Případně nastavte IMAGE_BASE (viz README).');
   }
