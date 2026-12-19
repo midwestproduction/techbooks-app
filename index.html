@@ -145,6 +145,16 @@
   .install b{flex:1}
   .install button{background:var(--blue);color:#fff;padding:8px 12px;border-radius:3px;font-weight:700}
   .install .x{background:none;color:var(--muted);padding:6px}
+  .sub{margin:-6px 0 12px;color:#444;font-size:14px}
+  .thumbs{display:flex;gap:8px;overflow-x:auto;padding-top:10px;scroll-snap-type:x mandatory}
+  .thumbs:empty{display:none}
+  .th{flex:none;width:64px;height:84px;border:2px solid var(--line);border-radius:3px;background:#fff;overflow:hidden;scroll-snap-align:start}
+  .th.on{border-color:var(--blue)}
+  .th img{width:100%;height:100%;object-fit:contain}
+  .vars{list-style:none;margin:0;padding:0}
+  .vars li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eee;font-size:14.5px}
+  .vars li b{white-space:nowrap}
+  .loading{color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
@@ -266,7 +276,7 @@ const productUrl = p => p.url ? (p.url.startsWith('http') ? p.url : SHOP + p.url
 const catUrl = c => c.url ? (c.url.startsWith('http') ? c.url : SHOP + c.url) : SHOP;
 const webSearchUrl = q => `${SHOP}/techbooks/0/0/3/52/9/0/?hledatjak=2&slovo=${encodeURIComponent(q)}`;
 function openExt(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
-const stripHtml = html => { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.textContent || '').trim(); };
+const stripHtml = html => { const src = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d|tr)>/gi, '\n'); const d = new DOMParser().parseFromString(src, 'text/html'); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); };
 
 const ICON_THUMB = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21h4V9H2zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3a1.5 1.5 0 0 0-.4-1L13.2 1 6.6 7.6A2 2 0 0 0 6 9v10a2 2 0 0 0 2 2h9a2 2 0 0 0 1.8-1.2l3-7.1.2-.7z"/></svg>';
 const ICON_HEART = '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.7C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20z"/></svg>';
@@ -316,7 +326,8 @@ async function loadData(){
   } catch {}
   if (!data) data = EMBEDDED;
   if (!data) { data = {products: [], categories: []}; }
-  state.products = (data.products || []).filter(p => p && p.id != null && p.name);
+  state.products = (data.products || []).filter(p => p && p.id != null && p.name && !p.hidden);
+  state.bucket = Number(data.bucket) || 200;
   state.categories = data.categories || [];
   state.eurRate = Number(data.eurRate) || state.eurRate;
   state.updated = data.updated; state.source = data.source || '';
@@ -403,34 +414,35 @@ function renderPick(kind){
   renderList(t, l);
 }
 
+const detailCache = new Map();
+function loadDetail(id){
+  const n = Math.floor(Number(id) / (state.bucket || 200));
+  if (!detailCache.has(n)) detailCache.set(n, fetch(`details/${n}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+  return detailCache.get(n).then(b => b[id] || b[String(id)] || null);
+}
+
 function renderDetail(id){
   const p = state.byId.get(String(id));
   const v = $('#v-detail');
   if (!p) { v.innerHTML = `<div class="panel empty">Titul nebyl nalezen.<a class="btn" href="#/">Zpět na úvod</a></div>`; show('v-detail', ''); return; }
   recent = [p.id, ...recent.filter(x => x !== p.id)].slice(0, 12); store.set('tb-recent', recent);
-
-  const rows = [
-    ['Dostupnost', p.availability || (p.onStock === true ? 'Skladem' : null)],
-    ['Výrobce/vydavatel', p.publisher], ['Jazyk', p.language], ['Autor', p.author],
-    ['Typ/formát', p.format], ['EAN kód', p.ean || p.code],
-    ...Object.entries(p.params || {})
-  ].filter(r => r[1]);
   const old = p.regularPrice && p.regularPrice > p.price ? `<tr><td>Původní cena</td><td><s>${czk(p.regularPrice)}</s></td></tr>` : '';
-  const desc = p.description ? stripHtml(p.description) : '';
 
   v.innerHTML = `
     <div class="crumb"><button data-back>‹ Zpět</button> » ${esc(p.name)}</div>
     <h1 class="dtitle">${esc(p.name)}</h1>
+    <div class="sub" id="dSub"></div>
     <div class="panel" style="padding:10px">
-      <div class="dimg">${badge(p)}${cover(p)}</div>
+      <div class="dimg">${badge(p)}<div id="dMain">${cover(p)}</div></div>
+      <div class="thumbs" id="dThumbs"></div>
     </div>
     <div class="panel" style="overflow:hidden">
-      <table class="tbl">
-        ${rows.map(r => `<tr><td>${esc(r[0])}:</td><td>${esc(r[1])}</td></tr>`).join('')}
+      <table class="tbl" id="dTbl">
         ${old}
         <tr><td style="font-size:17px">Naše cena:</td><td><span class="bigprice">${czk(p.price)}</span> <span class="eur">${eur(p.price)}</span><br><span style="font-size:12px">(Koncová cena vč. daní, cel a dovozních poplatků)</span></td></tr>
       </table>
-      ${desc ? `<div class="desc"><h4>Anotace</h4>${esc(desc).replace(/\n+/g, '<br><br>')}</div>` : ''}
+      <div id="dVar"></div>
+      <div class="desc" id="dDesc"><p class="loading">Načítám podrobnosti…</p></div>
       <div class="actions">
         <a class="btn btn-buy" href="${esc(productUrl(p))}" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 4H2V2h4.8l.9 2H21l-3.4 8.2a2 2 0 0 1-1.8 1.3H8.4l-1 1.8V16h12v2H6a1.5 1.5 0 0 1-1.3-2.2l1.6-2.9z"/></svg>
@@ -441,6 +453,19 @@ function renderDetail(id){
     </div>`;
   show('v-detail', '');
   window.scrollTo(0, 0);
+
+  loadDetail(p.id).then(d => {
+    if (location.hash !== '#/p/' + p.id) return;
+    d = d || {};
+    if (d.subtitle) $('#dSub').textContent = d.subtitle;
+    const params = (d.params || []).filter(([k]) => k !== 'Číslo produktu' || !(d.params || []).some(([a]) => a === 'EAN kód'));
+    $('#dTbl').insertAdjacentHTML('afterbegin', params.map(([k, val]) => `<tr><td>${esc(k)}:</td><td>${esc(val)}</td></tr>`).join(''));
+    const imgs = [p.image, ...(d.images || [])].filter(Boolean);
+    if (imgs.length > 1) $('#dThumbs').innerHTML = imgs.map((u, i) => `<button class="th${i ? '' : ' on'}" data-img="${esc(u)}" aria-label="Obrázek ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
+    if (d.variants && d.variants.length) $('#dVar').innerHTML = `<div class="desc"><h4>Varianty</h4><ul class="vars">${d.variants.map(x => `<li><span>${esc(x.name)}</span>${x.price ? `<b>${czk(x.price)}</b>` : ''}</li>`).join('')}</ul><p class="loading">Variantu vyberete při nákupu na webu.</p></div>`;
+    const desc = d.d ? stripHtml(d.d) : '';
+    $('#dDesc').innerHTML = desc ? `<h4>Anotace</h4>${esc(desc).replace(/\n+/g, '<br><br>')}` : (d.t || d.params ? '' : '<p class="loading">Podrobnosti doplníme – kompletní informace najdete na webu.</p>');
+  });
 }
 
 function renderFav(){
@@ -479,6 +504,13 @@ document.addEventListener('click', e => {
     document.querySelectorAll(`[data-fav="${id}"]`).forEach(el => el.classList.toggle('on', favs.has(id)));
     updateFavBadge();
     if (location.hash === '#/oblibene') renderFav();
+    return;
+  }
+  const th = e.target.closest('[data-img]');
+  if (th) {
+    const p = state.byId.get(location.hash.replace('#/p/', ''));
+    if (p) $('#dMain').innerHTML = cover({...p, image: th.dataset.img});
+    document.querySelectorAll('.th').forEach(x => x.classList.toggle('on', x === th));
     return;
   }
   const go = e.target.closest('[data-go]');

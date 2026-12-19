@@ -1,6 +1,6 @@
 // TechBooks.cz PWA – service worker
 // Aplikace (shell) se ukládá do mezipaměti, katalog se vždy zkouší stáhnout čerstvý.
-const VERSION = 'tb-v2';
+const VERSION = 'tb-v3';
 const SHELL = ['./', './index.html', './manifest.json', './logo.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // obrázky a web e-shopu jdou přímo
-  if (url.pathname.endsWith('products.json')) {
+  if (url.pathname.endsWith('.json')) {
     // network-first: aktuální ceny, offline záloha z cache
     e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(VERSION).then(x => x.put(e.request, c)); return r; })
       .catch(() => caches.match(e.request)));
