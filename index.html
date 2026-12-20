@@ -328,6 +328,7 @@ async function loadData(){
   if (!data) { data = {products: [], categories: []}; }
   state.products = (data.products || []).filter(p => p && p.id != null && p.name && !p.hidden);
   state.bucket = Number(data.bucket) || 200;
+  state.subcats = Array.isArray(data.subcats) ? data.subcats : [];
   state.categories = data.categories || [];
   state.eurRate = Number(data.eurRate) || state.eurRate;
   state.updated = data.updated; state.source = data.source || '';
@@ -364,30 +365,53 @@ function renderHome(){
   show('v-home', 'home');
 }
 
+const PAGE = 40;
+const inRef = (ref, prefix) => { const x = String(ref).split('-'), y = String(prefix).split('-'); return y.every((v, i) => v === '0' || x[i] === v); };
+const catProducts = id => state.products.filter(p => p.c && p.c.some(r => r.split('-')[0] === String(id)));
+const catCoverage = () => state.products.length ? state.products.filter(p => p.c).length / state.products.length : 0;
+const hasCatData = () => state.products.filter(p => p.c).length >= 20;
+
 function renderCats(){
-  const hasCatData = state.products.some(p => Array.isArray(p.categories) && p.categories.length);
+  const ok = hasCatData();
   $('#catList').innerHTML = state.categories.map(c => {
-    const n = hasCatData ? state.products.filter(p => (p.categories || []).includes(c.id)).length : null;
-    const right = hasCatData
-      ? `<span class="cnt">${n}</span>`
+    const right = ok
+      ? `<span class="cnt">${catProducts(c.id).length || ''}</span>`
       : `<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>`;
     return `<li><button data-cat="${esc(c.id)}"><span class="dot"></span>${c.special ? '* ' : ''}${esc(c.name)}${right}</button></li>`;
   }).join('');
   show('v-cats', 'cats');
 }
 
-function renderList(title, list, emptyHtml){
+let listState = { list: [], shown: 0 };
+function renderList(title, list, emptyHtml, top = '', bottom = ''){
   $('#listTitle').textContent = title;
   $('#listCount').textContent = list.length ? `${list.length} ks` : '';
-  $('#listBody').innerHTML = list.length ? grid(list) : `<div class="empty">${emptyHtml || 'Nic nenalezeno.'}</div>`;
+  listState = { list, shown: Math.min(PAGE, list.length) };
+  $('#listBody').innerHTML = top + (list.length
+    ? `<div id="listGrid">${grid(list.slice(0, listState.shown))}</div>${list.length > listState.shown ? '<div class="empty" style="padding-top:4px"><button class="btn" data-more>Zobrazit další</button></div>' : ''}`
+    : `<div class="empty">${emptyHtml || 'Nic nenalezeno.'}</div>`) + bottom;
   show('v-list', '');
 }
+function showMore(){
+  const { list, shown } = listState;
+  const next = list.slice(shown, shown + PAGE);
+  listState.shown += next.length;
+  $('#listGrid').insertAdjacentHTML('beforeend', grid(next));
+  if (listState.shown >= list.length) document.querySelector('[data-more]')?.parentElement.remove();
+}
 
-function renderCategory(id){
+function renderCategory(id, sub){
   const c = state.categories.find(x => String(x.id) === String(id));
   if (!c) return renderCats();
-  const list = state.products.filter(p => (p.categories || []).map(String).includes(String(id)));
-  renderList(c.name, list, `V aplikaci zatím nejsou tituly z této kategorie.<a class="btn" href="${esc(catUrl(c))}" target="_blank" rel="noopener">Otevřít kategorii na webu</a>`);
+  const all = catProducts(id);
+  const subs = (state.subcats || []).filter(x => x.r.split('-')[0] === String(id) && x.r.split('-')[1] !== '0' && x.r.split('-').slice(2).every(v => v === '0'))
+    .map(x => ({ ...x, cnt: all.filter(p => p.c.some(r => inRef(r, x.r))).length })).filter(x => x.cnt);
+  const list = sub ? all.filter(p => p.c.some(r => inRef(r, sub))) : all;
+  const subName = sub && (state.subcats || []).find(x => x.r === sub)?.n;
+  const chips = subs.length ? `<div class="chips" style="padding:10px 10px 0"><button class="chip ${sub ? '' : 'on'}" data-go="#/kategorie/${esc(id)}">Vše</button>${subs.map(x => `<button class="chip ${x.r === sub ? 'on' : ''}" data-go="#/kategorie/${esc(id)}/${esc(x.r)}">${esc(x.n)} (${x.cnt})</button>`).join('')}</div>` : '';
+  const web = `<a class="btn" href="${esc(catUrl(c))}" target="_blank" rel="noopener">Celá kategorie na webu</a>`;
+  const note = catCoverage() < 0.97 ? `<div class="empty" style="padding-top:4px">Kategorie v aplikaci se ještě doplňují, některé tituly zatím chybí.${web}</div>` : '';
+  renderList(subName ? `${c.name} › ${subName}` : c.name, list, `V aplikaci zatím nejsou tituly z této kategorie.${web}`, chips, list.length ? note : '');
 }
 
 function renderSearch(q){
@@ -459,7 +483,7 @@ function renderDetail(id){
     if (location.hash !== '#/p/' + p.id) return;
     d = d || {};
     if (d.subtitle) $('#dSub').textContent = d.subtitle;
-    const params = (d.params || []).filter(([k]) => k !== 'Číslo produktu' || !(d.params || []).some(([a]) => a === 'EAN kód'));
+    const params = (d.params || []).filter(([k, val]) => !(k === 'EAN kód' && /^0*9780*$|^0+$/.test(val)) && (k !== 'Číslo produktu' || !(d.params || []).some(([a]) => a === 'EAN kód')));
     $('#dTbl').insertAdjacentHTML('afterbegin', params.map(([k, val]) => `<tr><td>${esc(k)}:</td><td>${esc(val)}</td></tr>`).join(''));
     const imgs = [p.image, ...(d.images || [])].filter(Boolean);
     if (imgs.length > 1) $('#dThumbs').innerHTML = imgs.map((u, i) => `<button class="th${i ? '' : ' on'}" data-img="${esc(u)}" aria-label="Obrázek ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
@@ -482,10 +506,10 @@ function updateFavBadge(){ const n = $('#favN'); n.hidden = !favs.size; n.textCo
 /* ---------- router ---------- */
 function route(){
   const h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
-  const [, a, b] = h.split('/');
+  const [, a, b, c3] = h.split('/');
   if (a !== 'p') window.scrollTo(0, 0);
   if (!a) return renderHome();
-  if (a === 'kategorie') return b ? renderCategory(b) : renderCats();
+  if (a === 'kategorie') return b ? renderCategory(b, c3) : renderCats();
   if (a === 'hledat') return renderSearch(b || '');
   if (a === 'vyber') return renderPick(b);
   if (a === 'p') return renderDetail(b);
@@ -516,11 +540,11 @@ document.addEventListener('click', e => {
   }
   const go = e.target.closest('[data-go]');
   if (go) { location.hash = go.dataset.go; return; }
+  if (e.target.closest('[data-more]')) { showMore(); return; }
   const cat = e.target.closest('[data-cat]');
   if (cat) {
     const c = state.categories.find(x => String(x.id) === cat.dataset.cat);
-    const hasCatData = state.products.some(p => Array.isArray(p.categories) && p.categories.length);
-    if (hasCatData) location.hash = '#/kategorie/' + cat.dataset.cat;
+    if (hasCatData()) location.hash = '#/kategorie/' + cat.dataset.cat;
     else if (c) openExt(catUrl(c));
     return;
   }
