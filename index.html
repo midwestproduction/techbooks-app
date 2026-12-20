@@ -159,6 +159,7 @@
   .more-banner b{display:block;font-size:20px;line-height:1.2}
   .more-banner span{display:block;font-size:14px;opacity:.95;margin-top:3px}
   .more-banner svg{flex:none;width:40px;height:40px;margin-left:auto}
+  .search-bottom{margin:0 0 14px;background:#fff;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -362,7 +363,7 @@ function renderHome(){
   const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
   $('#homeSections').innerHTML =
       sec('Výběr z nových titulů', news)
-    + (P.length > news.length ? `<button class="more-banner" data-go="#/kategorie"><div><b>Dalších ${(P.length - news.length).toLocaleString('cs-CZ')} titulů</b><span>Procházet katalog podle kategorií</span></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg></button>` : '')
+    + (P.length > news.length ? `<button class="more-banner" data-go="#/kategorie"><div><b>Dalších ${(P.length - news.length).toLocaleString('cs-CZ')} titulů</b><span>Procházet podle kategorií… nebo hledat</span></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg></button><form class="search search-bottom" data-search role="search"><input type="search" placeholder="Hledat v celém katalogu (název, autor, EAN)" autocomplete="off" enterkeyhint="search" aria-label="Hledat v katalogu"><button type="submit" aria-label="Hledat"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg></i></button></form>` : '')
     + (P.length ? '' : `<div class="panel empty">Katalog se nepodařilo načíst.<br>Zkontrolujte připojení a zkuste to znovu.</div>`);
   show('v-home', 'home');
 }
@@ -561,6 +562,12 @@ document.addEventListener('click', e => {
   }
 });
 
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-search]'); if (!f) return;
+  e.preventDefault();
+  const q = f.querySelector('input').value.trim();
+  if (q) { f.querySelector('input').blur(); location.hash = '#/hledat/' + encodeURIComponent(q); }
+});
 $('#searchForm').addEventListener('submit', e => {
   e.preventDefault();
   const q = $('#q').value.trim();
