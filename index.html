@@ -155,6 +155,10 @@
   .vars li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eee;font-size:14.5px}
   .vars li b{white-space:nowrap}
   .loading{color:var(--muted);font-size:13px}
+  .more-banner{display:flex;align-items:center;gap:14px;width:100%;padding:18px 16px;margin-bottom:14px;border:0;border-radius:var(--radius);background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:#fff;text-align:left;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  .more-banner b{display:block;font-size:20px;line-height:1.2}
+  .more-banner span{display:block;font-size:14px;opacity:.95;margin-top:3px}
+  .more-banner svg{flex:none;width:40px;height:40px;margin-left:auto}
 </style>
 </head>
 <body>
@@ -358,6 +362,7 @@ function renderHome(){
   const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
   $('#homeSections').innerHTML =
       sec('Výběr z nových titulů', news)
+    + (P.length > news.length ? `<button class="more-banner" data-go="#/kategorie"><div><b>Dalších ${(P.length - news.length).toLocaleString('cs-CZ')} titulů</b><span>Procházet katalog podle kategorií</span></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 4 4-4 4"/></svg></button>` : '')
     + (P.length ? '' : `<div class="panel empty">Katalog se nepodařilo načíst.<br>Zkontrolujte připojení a zkuste to znovu.</div>`);
   show('v-home', 'home');
 }
