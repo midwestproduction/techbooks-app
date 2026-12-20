@@ -270,7 +270,7 @@ async function main() {
   if (MODE === 'full') {
     ({ items: products, descriptions } = await fetchList(token));
     products = products.filter(validItem);
-    if (prevOk) { const pm = new Map(prev.products.map(p => [p.id, p])); for (const p of products) { const o = pm.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; } }
+    if (prevOk) { const pm = new Map(prev.products.map(p => [p.id, p])); for (const p of products) { const o = pm.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; if (o?.bz) p.bz = true; } }
     if (!products.length) throw new Error('API nevrátilo žádné produkty – nic nepřepisuji.');
     console.log(`Seznam: ${products.length} produktů, ${requests} volání API.`);
   } else {
@@ -278,7 +278,7 @@ async function main() {
     const ch = await fetchList(token, `&changed%5Bgte%5D=${encodeURIComponent(from)}`);
     descriptions = ch.descriptions;
     const map = new Map(prev.products.map(p => [p.id, p]));
-    for (const p of ch.items) { if (validItem(p)) { const o = map.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
+    for (const p of ch.items) { if (validItem(p)) { const o = map.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; if (o?.bz) p.bz = true; map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
     products = [...map.values()];
     console.log(`Změněno ${ch.items.length} produktů.`);
   }
@@ -309,7 +309,9 @@ async function main() {
       const cats = det._c; delete det._c;
       b[id] = { ...(b[id] || {}), ...det };
       const p = byId.get(id);
-      if (p) { if (d.notDisplay) p.hidden = true; else delete p.hidden; if (cats.length) p.c = cats; else delete p.c; }
+      if (p) { if (d.notDisplay) p.hidden = true; else delete p.hidden; if (cats.length) p.c = cats; else delete p.c;
+        const stav = (det.params || []).find(([k]) => k === 'Stav')?.[1] || '';
+        if (d.bazaar || /^použit/i.test(stav)) p.bz = true; else delete p.bz; }
     } catch (e) {
       if (e.status === 404) { stats.notFound++; continue; }
       throw e;
