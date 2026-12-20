@@ -100,7 +100,7 @@ function mapListItem(p) {
 const validItem = p => p.id != null && p.name && Number.isFinite(p.price) && p.price > 0;
 
 // Statistika tvarů dat z API – do protokolu jdou jen počty a názvy polí, nikdy hodnoty
-const stats = { detail: 0, params: 0, paramRefs: 0, images: 0, variants: 0, variantRefs: 0, notFound: 0, paramKeys: new Set(), variantKeys: new Set() };
+const stats = { cats: 0, detail: 0, params: 0, paramRefs: 0, images: 0, variants: 0, variantRefs: 0, notFound: 0, paramKeys: new Set(), variantKeys: new Set() };
 
 function paramPairs(list) {
   const out = [];
@@ -164,7 +164,9 @@ function mapDetail(d) {
   const variants = variantList(d.variants);
   stats.variants += variants.length;
 
-  const out = { t: new Date().toISOString().slice(0, 10) };
+  const cats = (Array.isArray(d.categories) ? d.categories : []).map(c => text(typeof c === 'object' && c ? (c.id ?? c.referenceNumber) : c)).filter(c => /^\d+(-\d+)*$/.test(c));
+  stats.cats += cats.length ? 1 : 0;
+  const out = { t: new Date().toISOString().slice(0, 10), v: 2, _c: cats };
   if (d.additionalName) out.subtitle = text(d.additionalName);
   if (params.length) out.params = params;
   if (gallery.length) out.images = gallery;
@@ -222,11 +224,11 @@ function since(iso, marginHours = 2) {
   return f.format(d).replace(' ', 'T');
 }
 
-async function writeOutput(products, buckets) {
+async function writeOutput(products, buckets, subcats = []) {
   let categories = [];
   try { categories = JSON.parse(await readFile(path.join(here, 'categories.json'), 'utf8')); } catch {}
   products.sort((a, b) => b.id - a.id);
-  const result = { updated: new Date().toISOString(), source: 'webareal-api-v2', mode: MODE, eurRate: EUR_RATE, bucket: BUCKET, categories, products };
+  const result = { updated: new Date().toISOString(), source: 'webareal-api-v2', mode: MODE, eurRate: EUR_RATE, bucket: BUCKET, categories, subcats, products };
   await writeFile(OUT + '.tmp', JSON.stringify(result));
   await rename(OUT + '.tmp', OUT);
   await mkdir(DETAILS_DIR, { recursive: true });
@@ -247,7 +249,7 @@ async function main() {
     if (prevOk && prev.bucket) {
       const buckets = await loadBuckets(prev.products.map(p => p.id));
       MODE = prev.mode || 'deploy';
-      await writeOutput(prev.products, buckets);
+      await writeOutput(prev.products, buckets, prev.subcats || []);
       console.log('Jen zveřejnění – API se nevolalo.');
       return;
     }
@@ -268,6 +270,7 @@ async function main() {
   if (MODE === 'full') {
     ({ items: products, descriptions } = await fetchList(token));
     products = products.filter(validItem);
+    if (prevOk) { const pm = new Map(prev.products.map(p => [p.id, p])); for (const p of products) { const o = pm.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; } }
     if (!products.length) throw new Error('API nevrátilo žádné produkty – nic nepřepisuji.');
     console.log(`Seznam: ${products.length} produktů, ${requests} volání API.`);
   } else {
@@ -275,7 +278,7 @@ async function main() {
     const ch = await fetchList(token, `&changed%5Bgte%5D=${encodeURIComponent(from)}`);
     descriptions = ch.descriptions;
     const map = new Map(prev.products.map(p => [p.id, p]));
-    for (const p of ch.items) { if (validItem(p)) { map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
+    for (const p of ch.items) { if (validItem(p)) { const o = map.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
     products = [...map.values()];
     console.log(`Změněno ${ch.items.length} produktů.`);
   }
@@ -289,7 +292,7 @@ async function main() {
     if (desc) b[id].d = desc; else delete b[id].d;
   }
 
-  const missing = products.map(p => p.id).filter(id => !buckets.get(bucketOf(id))?.[id]?.t).sort((a, b) => b - a);
+  const missing = products.map(p => p.id).filter(id => !(buckets.get(bucketOf(id))?.[id]?.v >= 2)).sort((a, b) => b - a);
   // Dávka chybějících detailů jen v nočním běhu; přes den jen změněné produkty
   const backlog = MODE === 'full' ? missing : [];
   const queue = [...new Set([...toRefresh, ...backlog])].slice(0, Math.max(0, detailLimit));
@@ -302,9 +305,11 @@ async function main() {
     try {
       const d = await call(`/product/${id}`, { token });
       const b = buckets.get(bucketOf(id));
-      b[id] = { ...(b[id] || {}), ...mapDetail(d) };
+      const det = mapDetail(d);
+      const cats = det._c; delete det._c;
+      b[id] = { ...(b[id] || {}), ...det };
       const p = byId.get(id);
-      if (p) { if (d.notDisplay) p.hidden = true; else delete p.hidden; }
+      if (p) { if (d.notDisplay) p.hidden = true; else delete p.hidden; if (cats.length) p.c = cats; else delete p.c; }
     } catch (e) {
       if (e.status === 404) { stats.notFound++; continue; }
       throw e;
@@ -319,7 +324,22 @@ async function main() {
   if (stats.paramKeys.size) console.log('Pole parametrů v API:', [...stats.paramKeys].join(', '));
   if (stats.variantKeys.size) console.log('Pole variant v API:', [...stats.variantKeys].join(', '));
 
-  await writeOutput(products, buckets);
+  let subcats = prevOk && Array.isArray(prev.subcats) ? prev.subcats : [];
+  if (MODE === 'full') {
+    try {
+      const all = [];
+      for (let page = 1; page < 200; page++) {
+        const data = await call(`/subcategories?page=${page}`, { token });
+        const list = members(data); if (!list.length) break;
+        for (const s of list) if (s.referenceNumber && s.name && !s.hidden) all.push({ r: text(s.referenceNumber), n: text(s.name) });
+        const total = data.totalItems ?? data['hydra:totalItems']; if (total && all.length >= total) break;
+      }
+      if (all.length) subcats = all;
+      console.log(`Podkategorie: ${subcats.length}`);
+    } catch (e) { console.log('Podkategorie se nepodařilo načíst:', e.message); }
+  }
+  console.log(`Produktů s kategoriemi: ${products.filter(p => p.c).length} z ${products.length} (v tomto běhu ${stats.cats})`);
+  await writeOutput(products, buckets, subcats);
   console.log(`Hotovo, ${requests} volání API.`);
 }
 
