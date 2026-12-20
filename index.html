@@ -255,7 +255,7 @@ const DATA_URL = 'products.json';
 const EMBEDDED = /*EMBEDDED_DATA*/null;
 
 const $ = s => document.querySelector(s);
-const NEW_COUNT = 48; // kolik nejnovějších titulů se bere jako novinky
+const NEW_COUNT = 50; // kolik nejnovějších titulů se bere jako novinky
 const state = { products: [], categories: [], byId: new Map(), newest: [], newIds: new Set(), eurRate: 24.40, updated: null, source: '' };
 
 /* ---------- storage (try/catch: některé prohlížeče úložiště blokují) ---------- */
@@ -357,7 +357,7 @@ function renderHome(){
   const news = state.newest;
   const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
   $('#homeSections').innerHTML =
-      sec('Výběr z nových titulů', news.slice(0, 12), news.length > 12 ? '#/vyber/novinky' : '')
+      sec('Výběr z nových titulů', news)
     + (P.length ? '' : `<div class="panel empty">Katalog se nepodařilo načíst.<br>Zkontrolujte připojení a zkuste to znovu.</div>`);
   show('v-home', 'home');
 }
