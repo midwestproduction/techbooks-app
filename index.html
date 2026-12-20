@@ -336,8 +336,11 @@ async function loadData(){
   // Novinky = naposledy přidané tituly (nejvyšší číslo produktu), nejnovější první
   // Stejně jako web: jen tituly zaškrtnuté „na úvodní stranu“ (bez prospektů apod.)
   const byNewest = [...state.products].sort((a, b) => Number(b.id) - Number(a.id));
-  const home = byNewest.filter(p => p.home);
-  state.newest = (home.length >= 12 ? home : byNewest).slice(0, NEW_COUNT);
+  // bez bazarového (použitého) zboží: příznak z detailu, do jeho doplnění podle kódu produktu (-VG, -LN, -G…)
+  const isBazaar = p => p.bz || /-(VG|LN|G|F|P|EX|VGC)$/i.test(p.code || '');
+  const fresh = byNewest.filter(p => !isBazaar(p));
+  const home = fresh.filter(p => p.home);
+  state.newest = (home.length >= 12 ? home : fresh).slice(0, NEW_COUNT);
   state.newIds = new Set(state.newest.map(p => p.id));
   const when = state.updated ? new Date(state.updated).toLocaleString('cs-CZ') : '—';
   $('#dataNote').textContent = `Katalog aktualizován: ${when} · ${state.products.length} titulů` + (state.source === 'ukazka' ? ' (ukázková data)' : '');
@@ -352,15 +355,9 @@ function show(id, tab){
 function renderHome(){
   const P = state.products;
   const news = state.newest;
-  const sale = P.filter(p => p.discounted || (p.regularPrice && p.regularPrice > p.price && !state.newIds.has(p.id)));
-  const best = P.filter(p => p.bestSelling);
-  const rec = recent.map(id => state.byId.get(String(id))).filter(Boolean).slice(0, 6);
   const sec = (title, list, more) => list.length ? `<div class="panel"><div class="bar">${title}${more ? `<button data-go="${more}">Vše</button>` : ''}</div>${grid(list)}</div>` : '';
   $('#homeSections').innerHTML =
       sec('Výběr z nových titulů', news.slice(0, 12), news.length > 12 ? '#/vyber/novinky' : '')
-    + sec('Zboží v akci', sale.slice(0, 6), sale.length > 6 ? '#/vyber/akce' : '')
-    + sec('Nejprodávanější', best.slice(0, 6), best.length > 6 ? '#/vyber/top' : '')
-    + sec('Naposledy prohlížené', rec)
     + (P.length ? '' : `<div class="panel empty">Katalog se nepodařilo načíst.<br>Zkontrolujte připojení a zkuste to znovu.</div>`);
   show('v-home', 'home');
 }
