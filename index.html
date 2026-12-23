@@ -2,6 +2,8 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-caKMRL+fwrgsGU2lCUOuhaAJv19zeAEsed/SmFOMnQw='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TechBooks.cz</title>
 <meta name="description" content="Odborná literatura o automobilech, motocyklech a technice – mobilní katalog TechBooks.cz">
@@ -277,8 +279,10 @@ const fmt = n => Number(n).toLocaleString('cs-CZ', {minimumFractionDigits:2, max
 const czk = n => fmt(n) + ' KČ';
 const eur = n => '(' + fmt(n / state.eurRate) + ' EUR)';
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const productUrl = p => p.url ? (p.url.startsWith('http') ? p.url : SHOP + p.url) : `${SHOP}/techbooks/eshop/0/0/5/${p.id}`;
-const catUrl = c => c.url ? (c.url.startsWith('http') ? c.url : SHOP + c.url) : SHOP;
+const shopUrl = u => { try { const x = new URL(String(u), SHOP + '/'); return x.origin === new URL(SHOP).origin && x.protocol === 'https:' ? x.href : SHOP; } catch { return SHOP; } };
+const safeImg = u => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u)) ? u : '';
+const productUrl = p => p.url ? shopUrl(p.url) : `${SHOP}/techbooks/eshop/0/0/5/${encodeURIComponent(p.id)}`;
+const catUrl = c => c.url ? shopUrl(c.url) : SHOP;
 const webSearchUrl = q => `${SHOP}/techbooks/0/0/3/52/9/0/?hledatjak=2&slovo=${encodeURIComponent(q)}`;
 function openExt(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
 const stripHtml = html => { const src = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d|tr)>/gi, '\n'); const d = new DOMParser().parseFromString(src, 'text/html'); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); };
@@ -295,7 +299,8 @@ function placeholder(p){
 }
 function cover(p){
   // Fotka se načte přímo z webu vydavatele / e-shopu; když selže, zůstane grafická obálka.
-  const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  const src = safeImg(p.image);
+  const img = src ? `<img src="${esc(src)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">` : '';
   return `<div class="cover">${placeholder(p)}${img}</div>`;
 }
 function badge(p){
@@ -488,7 +493,7 @@ function renderDetail(id){
     if (d.subtitle) $('#dSub').textContent = d.subtitle;
     const params = (d.params || []).filter(([k, val]) => !(k === 'EAN kód' && /^0*9780*$|^0+$/.test(val)) && (k !== 'Číslo produktu' || !(d.params || []).some(([a]) => a === 'EAN kód')));
     $('#dTbl').insertAdjacentHTML('afterbegin', params.map(([k, val]) => `<tr><td>${esc(k)}:</td><td>${esc(val)}</td></tr>`).join(''));
-    const imgs = [p.image, ...(d.images || [])].filter(Boolean);
+    const imgs = [p.image, ...(Array.isArray(d.images) ? d.images : [])].map(safeImg).filter(Boolean);
     if (imgs.length > 1) $('#dThumbs').innerHTML = imgs.map((u, i) => `<button class="th${i ? '' : ' on'}" data-img="${esc(u)}" aria-label="Obrázek ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
     if (d.variants && d.variants.length) $('#dVar').innerHTML = `<div class="desc"><h4>Varianty</h4><ul class="vars">${d.variants.map(x => `<li><span>${esc(x.name)}</span>${x.price ? `<b>${czk(x.price)}</b>` : ''}</li>`).join('')}</ul><p class="loading">Variantu vyberete při nákupu na webu.</p></div>`;
     const desc = d.d ? stripHtml(d.d) : '';
@@ -506,14 +511,17 @@ function renderFav(){
 
 function updateFavBadge(){ const n = $('#favN'); n.hidden = !favs.size; n.textContent = favs.size; }
 
+document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest('.cover')) t.remove(); }, true);
+
 /* ---------- router ---------- */
 function route(){
-  const h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+  let h = '/';
+  try { h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/'; } catch { h = '/'; }
   const [, a, b, c3] = h.split('/');
   if (a !== 'p') window.scrollTo(0, 0);
   if (!a) return renderHome();
   if (a === 'kategorie') return b ? renderCategory(b, c3) : renderCats();
-  if (a === 'hledat') return renderSearch(b || '');
+  if (a === 'hledat') return renderSearch((b || '').slice(0, 120));
   if (a === 'vyber') return renderPick(b);
   if (a === 'p') return renderDetail(b);
   if (a === 'oblibene') return renderFav();
