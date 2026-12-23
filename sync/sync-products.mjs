@@ -224,11 +224,16 @@ function since(iso, marginHours = 2) {
   return f.format(d).replace(' ', 'T');
 }
 
-async function writeOutput(products, buckets, subcats = []) {
+async function writeOutput(all, buckets, subcats = [], keepHidden = []) {
+  // Skryté produkty (v administraci „nezobrazovat") se nezveřejňují – v souboru zůstane jen jejich číslo,
+  // aby další běh věděl, že jsou skryté. Názvy, ceny ani detaily se neukládají.
+  const hiddenIds = new Set(keepHidden.map(Number).filter(Number.isFinite));
+  for (const p of all) if (p.hidden) hiddenIds.add(p.id);
+  const products = all.filter(p => !hiddenIds.has(p.id)).map(({ hidden, ...rest }) => rest);
   let categories = [];
   try { categories = JSON.parse(await readFile(path.join(here, 'categories.json'), 'utf8')); } catch {}
   products.sort((a, b) => b.id - a.id);
-  const result = { updated: new Date().toISOString(), source: 'webareal-api-v2', mode: MODE, eurRate: EUR_RATE, bucket: BUCKET, categories, subcats, products };
+  const result = { updated: new Date().toISOString(), source: 'webareal-api-v2', mode: MODE, eurRate: EUR_RATE, bucket: BUCKET, categories, subcats, hiddenIds: [...hiddenIds].sort((a, b) => a - b), products };
   await writeFile(OUT + '.tmp', JSON.stringify(result));
   await rename(OUT + '.tmp', OUT);
   await mkdir(DETAILS_DIR, { recursive: true });
@@ -238,7 +243,7 @@ async function writeOutput(products, buckets, subcats = []) {
     await writeFile(path.join(DETAILS_DIR, `${n}.json`), JSON.stringify(b));
   }
   const kb = Math.round(JSON.stringify(result).length / 1024);
-  console.log(`Zapsáno: products.json ${kb} kB, ${products.length} produktů, ${buckets.size} souborů s detaily.`);
+  console.log(`Zapsáno: products.json ${kb} kB, ${products.length} produktů (skrytých nezveřejněno: ${hiddenIds.size}), ${buckets.size} souborů s detaily.`);
 }
 
 async function main() {
@@ -249,7 +254,7 @@ async function main() {
     if (prevOk && prev.bucket) {
       const buckets = await loadBuckets(prev.products.map(p => p.id));
       MODE = prev.mode || 'deploy';
-      await writeOutput(prev.products, buckets, prev.subcats || []);
+      await writeOutput(prev.products, buckets, prev.subcats || [], prev.hiddenIds || []);
       console.log('Jen zveřejnění – API se nevolalo.');
       return;
     }
@@ -266,11 +271,12 @@ async function main() {
   console.log(`Režim: ${MODE}. Přihlašuji se k Webareal API…`);
   const token = await login();
 
-  let products, descriptions, toRefresh = new Set();
+  const prevHidden = new Set(prevOk ? [...(prev.hiddenIds || []), ...prev.products.filter(p => p.hidden).map(p => p.id)] : []);
+  let products, descriptions, toRefresh = new Set(), keepHidden = [];
   if (MODE === 'full') {
     ({ items: products, descriptions } = await fetchList(token));
     products = products.filter(validItem);
-    if (prevOk) { const pm = new Map(prev.products.map(p => [p.id, p])); for (const p of products) { const o = pm.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; if (o?.bz) p.bz = true; } }
+    if (prevOk) { const pm = new Map(prev.products.map(p => [p.id, p])); for (const p of products) { const o = pm.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden || prevHidden.has(p.id)) p.hidden = true; if (o?.bz) p.bz = true; } }
     if (!products.length) throw new Error('API nevrátilo žádné produkty – nic nepřepisuji.');
     console.log(`Seznam: ${products.length} produktů, ${requests} volání API.`);
   } else {
@@ -278,8 +284,10 @@ async function main() {
     const ch = await fetchList(token, `&changed%5Bgte%5D=${encodeURIComponent(from)}`);
     descriptions = ch.descriptions;
     const map = new Map(prev.products.map(p => [p.id, p]));
-    for (const p of ch.items) { if (validItem(p)) { const o = map.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden) p.hidden = true; if (o?.bz) p.bz = true; map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
+    for (const p of ch.items) { if (validItem(p)) { const o = map.get(p.id); if (o?.c) p.c = o.c; if (o?.hidden || prevHidden.has(p.id)) p.hidden = true; if (o?.bz) p.bz = true; map.set(p.id, p); toRefresh.add(p.id); } else map.delete(p.id); }
     products = [...map.values()];
+    const touched = new Set(ch.items.map(p => p.id));
+    keepHidden = [...prevHidden].filter(id => !touched.has(id));
     console.log(`Změněno ${ch.items.length} produktů.`);
   }
 
@@ -292,7 +300,7 @@ async function main() {
     if (desc) b[id].d = desc; else delete b[id].d;
   }
 
-  const missing = products.map(p => p.id).filter(id => !(buckets.get(bucketOf(id))?.[id]?.v >= 2)).sort((a, b) => b - a);
+  const missing = products.filter(p => !p.hidden).map(p => p.id).filter(id => !(buckets.get(bucketOf(id))?.[id]?.v >= 2)).sort((a, b) => b - a);
   // Dávka chybějících detailů jen v nočním běhu; přes den jen změněné produkty
   const backlog = MODE === 'full' ? missing : [];
   const queue = [...new Set([...toRefresh, ...backlog])].slice(0, Math.max(0, detailLimit));
@@ -318,7 +326,6 @@ async function main() {
     }
     if (stats.detail % 500 === 0) console.log(`  detaily: ${stats.detail} (${requests} volání API)`);
   }
-  // skryté produkty zůstávají v souboru s příznakem hidden (aplikace je nezobrazí)
 
   console.log(`Detaily načteny: ${stats.detail}, parametrů ${stats.params}, obrázků v galeriích ${stats.images}, variant ${stats.variants}` +
     (stats.paramRefs || stats.variantRefs ? `, odkazů bez dat: parametry ${stats.paramRefs}, varianty ${stats.variantRefs}` : '') +
@@ -341,7 +348,7 @@ async function main() {
     } catch (e) { console.log('Podkategorie se nepodařilo načíst:', e.message); }
   }
   console.log(`Produktů s kategoriemi: ${products.filter(p => p.c).length} z ${products.length} (v tomto běhu ${stats.cats})`);
-  await writeOutput(products, buckets, subcats);
+  await writeOutput(products, buckets, subcats, keepHidden);
   console.log(`Hotovo, ${requests} volání API.`);
 }
 
