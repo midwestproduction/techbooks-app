@@ -2,7 +2,8 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NqyIRBabA1Y+fhaW1SjV7IrPDAYl6ZNU4uZTKtQeEc8='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VY5vaxXKOiA7FQMZg4oNJtSRSFEk6XYaPrYWk/O7lqM='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -164,6 +165,8 @@
   .more-banner svg{flex:none;width:40px;height:40px;margin-left:auto}
   .search-bottom{margin:0 0 14px;background:#fff;border:1px solid var(--line)}
   .subcats{margin:0;padding:0 0 6px}
+  .subfilter{padding:10px 12px 4px}
+  .subfilter input{width:100%;height:42px;border:1px solid var(--line);border-radius:3px;padding:0 12px;font-size:16px;background:#fff}
 </style>
 </head>
 <body>
@@ -442,9 +445,10 @@ function renderCategory(id, sub, rest){
     const allHref = inSub ? `#/kategorie/${id}/${inSub}/vse` : `#/kategorie/${id}/vse`;
     $('#listTitle').textContent = title;
     $('#listCount').textContent = `${scope.length} ks`;
-    $('#listBody').innerHTML = crumb + `<ul class="list subcats">`
+    const filter = kids.length > 15 ? `<div class="subfilter"><input type="search" id="subFilter" placeholder="Najít v podkategoriích (např. Porsche)" autocomplete="off" aria-label="Najít podkategorii"></div>` : '';
+    $('#listBody').innerHTML = crumb + filter + `<ul class="list subcats">`
       + `<li><button data-go="${esc(allHref)}"><span class="dot"></span><b>Všechny tituly${name ? '' : ' v kategorii'}</b><span class="cnt">${scope.length}</span></button></li>`
-      + kids.map(x => `<li><button data-go="#/kategorie/${esc(id)}/${esc(x.r)}"><span class="dot"></span>${esc(x.n)}<span class="cnt">${x.cnt}</span></button></li>`).join('')
+      + kids.map(x => `<li data-n="${esc(norm(x.n))}"><button data-go="#/kategorie/${esc(id)}/${esc(x.r)}"><span class="dot"></span>${esc(x.n)}<span class="cnt">${x.cnt}</span></button></li>`).join('')
       + `</ul>` + note;
     show('v-list', '');
     return;
@@ -542,6 +546,12 @@ function renderFav(){
 function updateFavBadge(){ const n = $('#favN'); n.hidden = !favs.size; n.textContent = favs.size; }
 
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.closest('.cover')) t.remove(); }, true);
+
+document.addEventListener('input', e => {
+  if (e.target.id !== 'subFilter') return;
+  const q = norm(e.target.value.trim());
+  document.querySelectorAll('.subcats li[data-n]').forEach(li => { li.hidden = !!q && !li.dataset.n.includes(q); });
+});
 
 /* ---------- router ---------- */
 function route(){
