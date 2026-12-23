@@ -2,7 +2,8 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-caKMRL+fwrgsGU2lCUOuhaAJv19zeAEsed/SmFOMnQw='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NqyIRBabA1Y+fhaW1SjV7IrPDAYl6ZNU4uZTKtQeEc8='; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TechBooks.cz</title>
@@ -162,6 +163,7 @@
   .more-banner span{display:block;font-size:14px;opacity:.95;margin-top:3px}
   .more-banner svg{flex:none;width:40px;height:40px;margin-left:auto}
   .search-bottom{margin:0 0 14px;background:#fff;border:1px solid var(--line)}
+  .subcats{margin:0;padding:0 0 6px}
 </style>
 </head>
 <body>
@@ -408,18 +410,46 @@ function showMore(){
   if (listState.shown >= list.length) document.querySelector('[data-more]')?.parentElement.remove();
 }
 
-function renderCategory(id, sub){
+const lvl = r => { let l = 0; String(r).split('-').forEach((v, i) => { if (v !== '0') l = i; }); return l; };
+const parentRef = r => { const p = String(r).split('-'); p[lvl(r)] = '0'; return p.join('-'); };
+const subName = r => (state.subcats || []).find(x => x.r === r)?.n || '';
+function subChildren(id, parent){
+  const pl = parent ? lvl(parent) : 0;
+  return (state.subcats || []).filter(x => x.r.split('-')[0] === String(id) && lvl(x.r) === pl + 1 && (!parent || inRef(x.r, parent)));
+}
+function renderCategory(id, sub, rest){
   const c = state.categories.find(x => String(x.id) === String(id));
   if (!c) return renderCats();
   const all = catProducts(id);
-  const subs = (state.subcats || []).filter(x => x.r.split('-')[0] === String(id) && x.r.split('-')[1] !== '0' && x.r.split('-').slice(2).every(v => v === '0'))
-    .map(x => ({ ...x, cnt: all.filter(p => p.c.some(r => inRef(r, x.r))).length })).filter(x => x.cnt);
-  const list = sub ? all.filter(p => p.c.some(r => inRef(r, sub))) : all;
-  const subName = sub && (state.subcats || []).find(x => x.r === sub)?.n;
-  const chips = subs.length ? `<div class="chips" style="padding:10px 10px 0"><button class="chip ${sub ? '' : 'on'}" data-go="#/kategorie/${esc(id)}">Vše</button>${subs.map(x => `<button class="chip ${x.r === sub ? 'on' : ''}" data-go="#/kategorie/${esc(id)}/${esc(x.r)}">${esc(x.n)} (${x.cnt})</button>`).join('')}</div>` : '';
+  const inSub = sub && sub !== 'vse' ? sub : null;
+  const showAll = sub === 'vse' || rest === 'vse';
+  const scope = inSub ? all.filter(p => p.c.some(r => inRef(r, inSub))) : all;
+  const name = inSub ? subName(inSub) : '';
+  const title = name ? `${c.name} › ${name}` : c.name;
+  // cesta zpět o úroveň výš
+  let back = '';
+  if (showAll) back = inSub ? `#/kategorie/${id}/${inSub}` : `#/kategorie/${id}`;
+  else if (inSub) { const pr = parentRef(inSub); back = lvl(pr) === 0 ? `#/kategorie/${id}` : `#/kategorie/${id}/${pr}`; }
+  const backName = showAll ? (name || c.name) : (inSub && lvl(parentRef(inSub)) > 0 ? subName(parentRef(inSub)) : c.name);
+  const crumb = back ? `<div class="crumb" style="padding:10px 12px 0"><button data-go="${esc(back)}">‹ Zpět na ${esc(backName)}</button></div>` : '';
   const web = `<a class="btn" href="${esc(catUrl(c))}" target="_blank" rel="noopener">Celá kategorie na webu</a>`;
   const note = catCoverage() < 0.97 ? `<div class="empty" style="padding-top:4px">Kategorie v aplikaci se ještě doplňují, některé tituly zatím chybí.${web}</div>` : '';
-  renderList(subName ? `${c.name} › ${subName}` : c.name, list, `V aplikaci zatím nejsou tituly z této kategorie.${web}`, chips, list.length ? note : '');
+  const kids = showAll ? [] : subChildren(id, inSub)
+    .map(x => ({ ...x, cnt: scope.filter(p => p.c.some(r => inRef(r, x.r))).length }))
+    .filter(x => x.cnt)
+    .sort((a, b) => a.n.localeCompare(b.n, 'cs'));
+  if (kids.length) {
+    const allHref = inSub ? `#/kategorie/${id}/${inSub}/vse` : `#/kategorie/${id}/vse`;
+    $('#listTitle').textContent = title;
+    $('#listCount').textContent = `${scope.length} ks`;
+    $('#listBody').innerHTML = crumb + `<ul class="list subcats">`
+      + `<li><button data-go="${esc(allHref)}"><span class="dot"></span><b>Všechny tituly${name ? '' : ' v kategorii'}</b><span class="cnt">${scope.length}</span></button></li>`
+      + kids.map(x => `<li><button data-go="#/kategorie/${esc(id)}/${esc(x.r)}"><span class="dot"></span>${esc(x.n)}<span class="cnt">${x.cnt}</span></button></li>`).join('')
+      + `</ul>` + note;
+    show('v-list', '');
+    return;
+  }
+  renderList(showAll ? `${title} – všechny tituly` : title, scope, `V aplikaci zatím nejsou tituly z této kategorie.${web}`, crumb, scope.length ? note : '');
 }
 
 function renderSearch(q){
@@ -517,10 +547,10 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.tagName
 function route(){
   let h = '/';
   try { h = decodeURIComponent(location.hash.replace(/^#/, '')) || '/'; } catch { h = '/'; }
-  const [, a, b, c3] = h.split('/');
+  const [, a, b, c3, d4] = h.split('/');
   if (a !== 'p') window.scrollTo(0, 0);
   if (!a) return renderHome();
-  if (a === 'kategorie') return b ? renderCategory(b, c3) : renderCats();
+  if (a === 'kategorie') return b ? renderCategory(b, c3, d4) : renderCats();
   if (a === 'hledat') return renderSearch((b || '').slice(0, 120));
   if (a === 'vyber') return renderPick(b);
   if (a === 'p') return renderDetail(b);
